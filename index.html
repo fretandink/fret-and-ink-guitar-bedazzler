@@ -165,11 +165,101 @@ const NECK_RECT = {
   xiphos: { x0: 154, x1: 194, y1: 130 }
 };
 
+/* ---- Hardware exclusion (box coords, measured from the photos) ----
+   Glitter must never touch pickups, bridge, knobs or the soundhole.
+   Rects are {x,y,w,h}; circles are {x,y,r} (center + radius). */
+const HARDWARE = {
+  electric: [
+    { x: 138, y: 144, w: 84, h: 53 },  // neck humbucker
+    { x: 138, y: 207, w: 84, h: 28 },  // middle single-coil
+    { x: 138, y: 248, w: 84, h: 52 },  // bridge humbucker
+    { x: 142, y: 317, w: 58, h: 45 },  // trem bridge (chrome)
+    { x: 228, y: 223, w: 16, h: 19 },  // selector switch
+    { x: 251, y: 287, r: 12 },         // knob 1
+    { x: 305, y: 335, r: 12 }          // knob 2
+  ],
+  acoustic: [
+    { x: 179, y: 139, r: 46 },         // soundhole + rosette
+    { x: 113, y: 244, w: 133, h: 35 }  // bridge
+  ],
+  xiphos: [
+    { x: 160, y: 141, w: 60, h: 49 },  // neck humbucker
+    { x: 160, y: 208, w: 60, h: 38 },  // middle humbucker
+    { x: 160, y: 240, w: 60, h: 62 },  // Floyd bridge
+    { x: 230, y: 236, r: 10 },         // knob 1
+    { x: 233, y: 270, r: 10 },         // knob 2
+    { x: 246, y: 309, r: 10 },         // knob 3
+    { x: 254, y: 248, r: 10 }          // knob 4
+  ]
+};
+
+/* ---- Paint mask: the photo's own silhouette, minus fretboard and hardware ----
+   The glitter overlay is pre-masked with this, so glitter can ONLY appear on
+   the painted body surface — never on the fretboard, the hardware, or outside
+   the body. Built per guitar once its photo loads. */
+const paintMasks = {};      // key -> canvas (720x960, opaque where paint is)
+const paintMaskAlpha = {};  // key -> Uint8ClampedArray of mask alpha
+function buildPaintMask(key){
+  const img = PHOTOS[key];
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  if (paintMasks[key]) return paintMasks[key];
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  // 1. silhouette from the photo's own alpha (exact body outline as rendered)
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "destination-in";
+  g.drawImage(img, 0, 0, W, H);
+  // 2. intersect with the traced body path (drops any stray photo pixels
+  //    outside the body, e.g. stand remnants in the Xiphos V-gap)
+  g.globalCompositeOperation = "destination-in";
+  g.save(); g.scale(S, S); g.fill(bodyPath2D[key]); g.restore();
+  // 3. cut out the fretboard
+  g.globalCompositeOperation = "destination-out";
+  const n = NECK_RECT[key];
+  g.fillRect(n.x0 * S, -20, (n.x1 - n.x0) * S, (n.y1 + 10) * S);
+  // 4. cut out the hardware (pickups / bridge / knobs / soundhole)
+  (HARDWARE[key] || []).forEach(r => {
+    if (r.r !== undefined){
+      g.beginPath(); g.arc(r.x * S, r.y * S, r.r * S, 0, Math.PI * 2); g.fill();
+    } else {
+      g.fillRect(r.x * S, r.y * S, r.w * S, r.h * S);
+    }
+  });
+  g.globalCompositeOperation = "source-over";
+  paintMasks[key] = c;
+  try { paintMaskAlpha[key] = g.getImageData(0, 0, W, H).data; }
+  catch (e) { /* readback blocked (e.g. file:// taint) — rect fallback below */ }
+  return c;
+}
+function isPaintPoint(x, y){
+  const a = paintMaskAlpha[state.guitar];
+  if (a){
+    const px = Math.max(0, Math.min(W - 1, Math.round(x * S)));
+    const py = Math.max(0, Math.min(H - 1, Math.round(y * S)));
+    return a[(py * W + px) * 4 + 3] > 128;
+  }
+  // fallback before the photo loads: body path minus neck/hardware rects
+  if (!hitCtx.isPointInPath(bodyPath2D[state.guitar], x, y)) return false;
+  const n = NECK_RECT[state.guitar];
+  if (x >= n.x0 && x <= n.x1 && y <= n.y1 + 10) return false;
+  for (const r of (HARDWARE[state.guitar] || [])){
+    if (r.r !== undefined){ if (Math.hypot(x - r.x, y - r.y) <= r.r) return false; }
+    else if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return false;
+  }
+  return true;
+}
+
 /* ---- Real guitar photos (background removed, body aligned to the clip mask) ---- */
 const PHOTOS = {};
 ["electric", "acoustic", "xiphos"].forEach(k => {
   const im = new Image();
-  im.onload = () => { staticDirty = true; };
+  im.onload = () => {
+    buildPaintMask(k);
+    // the glitter overlay may have been built before the photo (and its
+    // mask) existed — drop the cached copy so it is rebuilt masked
+    glitterTex = null;
+    staticDirty = true;
+  };
   im.src = k + ".png";
   PHOTOS[k] = im;
 });
@@ -223,6 +313,15 @@ function makeGlitterOverlay(baseColor){
     g.fillRect(-s*0.18, -s, s*0.36, s*2);
     g.restore();
   }
+  // mask to the painted surface only: photo silhouette minus fretboard/hardware.
+  // Without this the speckles land on the fretboard, the hardware, and outside
+  // the body (the old evenodd clip could not exclude those).
+  const mask = paintMasks[state.guitar] || buildPaintMask(state.guitar);
+  if (mask){
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(mask, 0, 0);
+    g.globalCompositeOperation = "source-over";
+  }
   return c;
 }
 
@@ -272,8 +371,14 @@ function paintPhoto(g){
     rg.addColorStop(1, "rgba(0,0,0,0.62)");
     g.fillStyle = rg; g.fillRect(0, 0, 360, 480);
   } else if (finish === "glitter"){
-    if (!glitterTex) glitterTex = makeGlitterOverlay(color);
-    g.drawImage(glitterTex, 0, 0, 360, 480);
+    // only draw glitter once the paint mask exists (i.e. the photo has
+    // loaded); drawing it earlier would cache an unmasked overlay and the
+    // speckles would land on the fretboard and hardware
+    const mask = paintMasks[key] || buildPaintMask(key);
+    if (mask){
+      if (!glitterTex) glitterTex = makeGlitterOverlay(color);
+      g.drawImage(glitterTex, 0, 0, 360, 480);
+    }
   }
   g.restore(); // unclip
   g.restore(); // unscale
@@ -353,7 +458,12 @@ function seedTwinkles(){
   twinkles = [];
   if (state.finish !== "glitter") return;
   for (let i = 0; i < 16; i++){
-    const p = randomPointInBody();
+    let p = null;
+    for (let tries = 0; tries < 200 && !p; tries++){
+      const q = randomPointInBody();
+      if (isPaintPoint(q.x, q.y)) p = q;
+    }
+    if (!p) continue;
     twinkles.push({ x: p.x, y: p.y, phase: Math.random()*Math.PI*2, speed: 0.8 + Math.random()*1.6, size: 3 + Math.random()*5 });
   }
 }
