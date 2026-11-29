@@ -4,12 +4,11 @@ An interactive member-area game: cover a real guitar in rhinestones.
 
 ## The guitars
 
-- **Electric** — superstrat, red sunburst, HSH pickups
-- **Acoustic** — Martin-style, no cutaway, natural spruce
-- **Bass** — sunburst Precision bass
-- **Anna Cara's Ibanez Xiphos** — metallic purple X-body
+- **Electric** — real photo, red sunburst superstrat
+- **Acoustic** — real photo, Martin-style, no cutaway, natural spruce
+- **Anna Cara's Ibanez Xiphos** — real photo, metallic purple X-body
 
-Body shapes are traced from reference photos of the real guitars. The neck is a fretboard stub cut off at the top so the body fills the page.
+The guitars are the actual photos — background removed, body filling the stage with the neck cut off at the top. The traced body outline is used only as a clip mask (gems stick to the body; tint and glitter stay on the body).
 
 ## Play
 
