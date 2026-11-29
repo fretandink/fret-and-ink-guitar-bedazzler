@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Guitar Bedazzler — Fret and Ink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; color: #F7F0E4; font-family: 'Inter', system-ui, sans-serif; }
+  body { max-width: 560px; margin: 0 auto; padding: 14px 12px 40px; overflow-x: hidden; }
+  h1 { font-family: 'Anton', sans-serif; color: #FF0175; font-size: 34px; letter-spacing: 1px; text-align: center; line-height: 1.05; }
+  .sub { text-align: center; color: #b9b2a8; font-size: 13px; margin: 4px 0 14px; }
+  .sub b { color: #FF0175; }
+  .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .pick-btn { background: #141414; border: 2px solid #333; color: #F7F0E4; border-radius: 10px; padding: 9px 6px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .pick-btn .nm { font-weight: 800; font-size: 13px; display: block; }
+  .pick-btn .ds { font-size: 11px; color: #a89f94; display: block; margin-top: 2px; }
+  .pick-btn.active { border-color: #FF0175; background: #2a0a1a; box-shadow: 0 0 12px rgba(255,1,117,.45); }
+  .pick-btn.active .nm { color: #FF0175; }
+  .stage-wrap { position: relative; width: 100%; max-width: 420px; margin: 0 auto; }
+  #stage { display: block; width: 100%; height: auto; border: 2px solid #FF0175; border-radius: 14px; background: #050505; touch-action: none; cursor: crosshair; box-shadow: 0 0 24px rgba(255,1,117,.25); }
+  .scorebar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 2px 0; font-size: 14px; font-weight: 600; }
+  .scorebar .pill { background: #141414; border: 1px solid #FF0175; border-radius: 20px; padding: 5px 12px; color: #fff; white-space: nowrap; }
+  .scorebar .pill b { color: #FF0175; }
+  #milestone { text-align: center; color: #FF0175; font-weight: 800; min-height: 20px; font-size: 14px; margin-top: 4px; }
+  .challenge { display: flex; gap: 8px; align-items: center; margin: 8px 0 14px; }
+  #diceBtn { flex: 0 0 auto; font-size: 22px; background: #FF0175; color: #000; border: none; border-radius: 10px; width: 46px; height: 42px; cursor: pointer; font-weight: 800; }
+  #challengeText { flex: 1; background: #141414; border: 1px dashed #FF0175; border-radius: 10px; padding: 10px 12px; font-size: 14px; min-height: 42px; display: flex; align-items: center; }
+  .ctl { margin-bottom: 14px; }
+  .ctl h3 { font-family: 'Anton', sans-serif; color: #FF0175; font-size: 15px; letter-spacing: 1px; margin-bottom: 7px; }
+  .row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .sw { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #555; cursor: pointer; padding: 0; }
+  .sw.active { border-color: #fff; box-shadow: 0 0 0 2px #FF0175, 0 0 10px rgba(255,1,117,.7); }
+  .shape-btn { background: #141414; border: 2px solid #333; color: #fff; border-radius: 9px; width: 52px; height: 44px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .shape-btn.active { border-color: #FF0175; background: #2a0a1a; }
+  .shape-btn svg { width: 24px; height: 24px; }
+  .fin-btn, .tool-btn { background: #141414; border: 2px solid #333; color: #fff; border-radius: 9px; padding: 9px 13px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .fin-btn.active, .tool-btn.active { border-color: #FF0175; background: #2a0a1a; color: #FF0175; }
+  .tool-btn.warn.armed { border-color: #ff2e2e; background: #3a0a0a; color: #ff6b6b; }
+  input[type="range"] { flex: 1; min-width: 140px; accent-color: #FF0175; }
+  input[type="color"] { width: 40px; height: 34px; border: 2px solid #555; border-radius: 8px; background: #141414; cursor: pointer; padding: 2px; }
+  .sz-label { font-size: 13px; color: #b9b2a8; min-width: 34px; text-align: right; }
+  .hint { font-size: 12px; color: #8d857c; text-align: center; margin-top: 14px; line-height: 1.5; }
+  .foot { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
+  .foot b { color: #FF0175; }
+</style>
+</head>
+<body>
+<h1>GUITAR BEDAZZLER</h1>
+<p class="sub">Cover a real guitar in rhinestones. A <b>Fret &amp; Ink</b> game.</p>
+
+<div class="picker" id="picker"></div>
+
+<div class="stage-wrap">
+  <canvas id="stage" width="720" height="960"></canvas>
+</div>
+<div class="scorebar">
+  <span class="pill">Gems: <b id="gemCount">0</b></span>
+  <span class="pill">Sparkle Score: <b id="sparkleScore">0</b></span>
+</div>
+<div id="milestone"></div>
+
+<div class="challenge">
+  <button id="diceBtn" title="Roll a style challenge">&#127922;</button>
+  <div id="challengeText">Tap the dice for a style challenge!</div>
+</div>
+
+<div class="ctl"><h3>GEM SHAPE</h3><div class="row" id="shapeRow"></div></div>
+<div class="ctl"><h3>GEM COLOR</h3><div class="row" id="gemColorRow"></div></div>
+<div class="ctl"><h3>GEM SIZE</h3><div class="row"><input type="range" id="sizeSlider" min="8" max="30" value="15"><span class="sz-label" id="sizeLabel">15</span></div></div>
+<div class="ctl"><h3>BODY COLOR</h3><div class="row" id="bodyColorRow"></div></div>
+<div class="ctl"><h3>FINISH</h3><div class="row" id="finishRow"></div></div>
+<div class="ctl"><h3>TOOLS</h3>
+  <div class="row">
+    <button class="tool-btn" id="eraserBtn">Eraser</button>
+    <button class="tool-btn" id="undoBtn">Undo</button>
+    <button class="tool-btn warn" id="clearBtn">Clear All</button>
+    <button class="tool-btn" id="surpriseBtn">Surprise Me</button>
+    <button class="tool-btn" id="downloadBtn">Download PNG</button>
+    <button class="tool-btn" id="muteBtn">Sound: On</button>
+  </div>
+</div>
+
+<p class="hint">Tap or drag on the guitar to place gems. Gems only stick to the body.<br>Switch guitars, colors and finishes any time — your gems stay put.</p>
+<p class="foot"><b>FRET &amp; INK</b> · Guitar Bedazzler</p>
+
+<script>
+"use strict";
+/* ---- Traced body paths (exact, from the user's reference photos) ---- */
+const BODY_PATHS = {
+  electric: "M 81.0 10.6 C 77.8 10.4 71.2 17.8 67.1 22.3 C 63.0 26.7 59.1 31.8 56.4 37.1 C 53.7 42.5 52.0 48.6 50.7 54.5 C 49.5 60.5 49.2 66.6 49.0 72.7 C 48.7 78.8 48.6 85.0 49.1 91.1 C 49.7 97.2 50.9 103.3 52.1 109.3 C 53.3 115.3 54.8 121.2 56.4 127.1 C 57.9 133.0 59.9 138.8 61.6 144.7 C 63.3 150.6 65.1 156.5 66.5 162.4 C 68.0 168.4 69.5 174.4 70.2 180.4 C 70.9 186.4 71.3 192.6 70.9 198.7 C 70.4 204.7 69.1 210.8 67.4 216.7 C 65.8 222.6 63.3 228.2 61.0 233.9 C 58.6 239.5 55.9 245.0 53.3 250.6 C 50.8 256.2 48.3 261.8 45.8 267.3 C 43.2 272.9 40.6 278.5 38.2 284.1 C 35.8 289.7 33.4 295.4 31.5 301.2 C 29.5 307.0 27.8 312.9 26.5 318.9 C 25.1 324.8 23.9 330.9 23.2 337.0 C 22.6 343.0 22.3 349.2 22.4 355.3 C 22.5 361.4 22.9 367.5 23.8 373.6 C 24.8 379.6 26.3 385.6 28.4 391.3 C 30.4 397.1 33.2 402.7 36.3 407.9 C 39.4 413.1 43.0 418.2 47.0 422.8 C 51.0 427.4 55.6 431.7 60.4 435.4 C 65.2 439.1 70.6 442.3 76.0 445.0 C 81.5 447.7 87.4 449.7 93.2 451.4 C 99.1 453.1 105.2 454.1 111.2 455.1 C 117.2 456.1 123.3 457.0 129.4 457.6 C 135.5 458.2 141.6 458.5 147.7 458.7 C 153.8 458.9 161.1 456.9 166.1 458.8 C 171.1 460.7 173.8 469.8 177.9 470.0 C 182.0 470.2 185.5 462.1 190.7 460.2 C 195.9 458.4 202.9 459.2 209.0 458.8 C 215.1 458.4 221.2 458.3 227.3 458.0 C 233.4 457.6 239.6 457.5 245.6 456.9 C 251.7 456.2 257.8 455.3 263.8 454.0 C 269.8 452.8 275.8 451.4 281.4 449.2 C 287.1 447.0 292.7 444.1 297.8 440.8 C 302.8 437.4 307.8 433.6 312.0 429.2 C 316.2 424.8 319.8 419.6 322.9 414.4 C 326.1 409.2 328.7 403.6 330.7 397.9 C 332.8 392.1 334.3 386.1 335.5 380.1 C 336.6 374.1 337.6 368.0 337.6 361.9 C 337.5 355.8 336.4 349.7 335.4 343.7 C 334.5 337.6 333.2 331.6 331.7 325.7 C 330.2 319.8 328.3 313.9 326.2 308.2 C 324.2 302.4 322.1 296.6 319.6 291.0 C 317.2 285.4 314.3 280.0 311.5 274.6 C 308.7 269.1 305.6 263.8 303.0 258.3 C 300.3 252.7 297.9 247.1 295.6 241.4 C 293.3 235.7 290.7 230.1 289.4 224.2 C 288.1 218.2 287.3 211.9 287.7 205.9 C 288.1 199.9 290.0 193.9 291.8 188.1 C 293.7 182.3 296.5 176.8 298.7 171.1 C 301.0 165.4 303.4 159.7 305.4 154.0 C 307.5 148.2 309.6 142.3 310.9 136.4 C 312.1 130.4 313.0 124.3 313.2 118.2 C 313.4 112.1 313.3 105.8 312.0 99.9 C 310.8 94.0 309.0 86.4 305.7 82.8 C 302.3 79.2 294.7 76.0 291.8 78.2 C 289.0 80.5 289.9 90.3 288.6 96.3 C 287.3 102.2 286.1 108.4 283.8 114.0 C 281.5 119.6 278.7 125.3 274.9 130.0 C 271.2 134.7 266.6 139.6 261.3 142.2 C 256.1 144.8 249.3 146.2 243.5 145.7 C 237.7 145.3 231.2 142.8 226.5 139.4 C 221.8 136.0 218.4 130.3 215.1 125.2 C 211.7 120.1 208.1 114.7 206.4 109.0 C 204.8 103.2 205.3 96.9 204.9 90.8 C 204.5 84.7 204.3 78.6 204.1 72.5 C 203.9 66.4 203.9 60.2 203.9 54.1 C 203.8 48.0 203.9 41.8 203.9 35.7 C 203.9 29.6 205.9 21.6 203.9 17.3 C 201.8 13.0 196.6 11.2 191.5 10.0 C 186.4 8.8 179.2 9.9 173.1 10.0 C 167.0 10.1 158.1 7.3 154.8 10.3 C 151.4 13.3 153.2 21.9 152.9 27.9 C 152.6 33.9 153.1 40.2 152.9 46.3 C 152.8 52.4 152.7 58.6 151.9 64.6 C 151.0 70.6 149.8 76.6 147.9 82.3 C 146.0 88.0 144.0 94.3 140.5 99.0 C 136.9 103.8 131.9 109.0 126.6 110.7 C 121.4 112.4 113.9 111.6 108.9 109.1 C 103.9 106.6 99.9 100.6 96.7 95.5 C 93.5 90.5 91.3 84.5 89.6 78.7 C 87.9 72.9 87.3 66.6 86.7 60.6 C 86.1 54.5 86.2 48.3 86.1 42.2 C 86.0 36.1 87.0 29.1 86.1 23.8 C 85.2 18.6 84.1 10.9 81.0 10.6 Z",
+  acoustic: "M 155.4 10.0 C 150.6 9.9 145.7 10.9 140.8 11.2 C 136.0 11.6 131.1 11.6 126.2 12.0 C 121.4 12.4 116.5 13.1 111.7 13.9 C 106.9 14.8 102.0 15.5 97.4 17.1 C 92.8 18.7 88.3 20.8 84.2 23.3 C 80.0 25.8 75.8 28.6 72.4 32.1 C 69.1 35.5 66.2 39.7 63.9 43.9 C 61.5 48.1 59.6 52.7 58.4 57.4 C 57.2 62.1 56.9 67.0 56.6 71.9 C 56.3 76.7 56.1 81.6 56.7 86.4 C 57.3 91.2 58.8 96.0 60.2 100.6 C 61.6 105.3 63.4 109.8 65.2 114.4 C 67.0 118.9 69.1 123.4 70.8 127.9 C 72.5 132.5 74.6 137.1 75.4 141.9 C 76.2 146.6 76.4 151.7 75.7 156.4 C 75.0 161.2 73.3 165.9 71.4 170.4 C 69.4 174.8 66.6 178.9 64.0 183.0 C 61.4 187.1 58.4 191.0 55.6 195.0 C 52.8 199.0 49.9 202.9 47.2 206.9 C 44.4 211.0 41.6 215.0 39.0 219.1 C 36.4 223.2 33.8 227.4 31.5 231.7 C 29.2 236.0 27.2 240.5 25.2 244.9 C 23.3 249.4 21.4 253.9 19.8 258.5 C 18.1 263.1 17.0 268.0 15.4 272.5 C 13.8 277.0 11.0 281.0 10.1 285.7 C 9.2 290.3 10.0 295.5 10.0 300.3 C 10.0 305.2 10.0 310.1 10.0 315.0 C 10.0 319.9 10.0 324.8 10.0 329.7 C 10.0 334.6 9.2 339.7 10.2 344.3 C 11.2 348.9 14.2 352.9 16.1 357.4 C 18.0 361.8 19.5 366.6 21.6 370.9 C 23.7 375.3 26.2 379.6 28.9 383.7 C 31.6 387.7 34.4 391.8 37.7 395.3 C 41.0 398.9 44.8 402.1 48.7 405.1 C 52.5 408.1 56.6 410.8 60.8 413.3 C 65.0 415.8 69.4 418.0 73.8 420.0 C 78.3 422.0 82.8 423.7 87.5 425.1 C 92.1 426.6 96.9 427.7 101.7 428.8 C 106.5 429.9 111.3 430.8 116.1 431.5 C 120.9 432.3 125.8 432.8 130.6 433.3 C 135.5 433.8 140.3 434.3 145.2 434.6 C 150.1 435.0 154.9 435.2 159.8 435.3 C 164.7 435.5 169.6 435.3 174.5 435.3 C 179.4 435.3 184.3 435.4 189.1 435.3 C 194.0 435.3 198.9 435.2 203.8 435.0 C 208.7 434.9 213.6 434.8 218.4 434.5 C 223.3 434.2 228.2 433.7 233.0 433.1 C 237.9 432.5 242.7 431.8 247.5 430.9 C 252.3 430.1 257.1 429.2 261.9 428.0 C 266.6 426.8 271.3 425.4 275.9 423.9 C 280.5 422.3 285.2 420.7 289.6 418.6 C 294.0 416.6 298.3 414.1 302.4 411.5 C 306.5 408.9 310.5 406.0 314.2 402.9 C 317.9 399.7 321.4 396.2 324.5 392.5 C 327.6 388.7 330.3 384.6 332.8 380.4 C 335.3 376.3 337.7 372.0 339.7 367.5 C 341.6 363.1 343.1 358.4 344.5 353.7 C 345.9 349.0 347.1 344.2 347.9 339.4 C 348.7 334.7 349.2 329.8 349.5 324.9 C 349.9 320.1 350.2 315.2 350.0 310.3 C 349.8 305.5 349.1 300.6 348.4 295.8 C 347.7 291.0 346.9 286.1 346.0 281.4 C 345.0 276.6 343.9 271.8 342.5 267.1 C 341.1 262.5 339.3 257.9 337.6 253.3 C 335.8 248.8 333.9 244.2 331.8 239.9 C 329.7 235.5 327.3 231.2 324.9 227.0 C 322.5 222.7 320.0 218.5 317.4 214.4 C 314.7 210.3 311.8 206.4 309.0 202.3 C 306.3 198.3 303.7 194.1 301.0 190.1 C 298.2 186.1 295.0 182.4 292.5 178.2 C 290.0 174.0 287.6 169.6 286.0 165.1 C 284.5 160.5 283.2 155.5 283.2 150.8 C 283.1 146.0 284.6 141.1 286.0 136.4 C 287.3 131.8 289.3 127.3 291.1 122.7 C 292.9 118.2 294.9 113.7 296.6 109.1 C 298.3 104.5 299.9 99.9 301.1 95.2 C 302.2 90.4 303.3 85.6 303.6 80.7 C 303.9 75.9 303.7 71.0 303.0 66.2 C 302.4 61.4 301.3 56.5 299.6 52.0 C 297.8 47.5 295.4 43.0 292.6 39.1 C 289.8 35.2 286.4 31.5 282.7 28.4 C 279.0 25.3 274.8 22.6 270.4 20.5 C 266.0 18.4 261.2 17.0 256.5 15.8 C 251.8 14.7 246.9 14.0 242.1 13.4 C 237.3 12.7 232.4 12.3 227.5 11.9 C 222.7 11.6 217.7 11.2 212.9 11.2 C 208.1 11.2 203.5 11.8 198.7 12.0 C 193.9 12.1 188.9 12.0 184.1 12.0 C 179.2 12.0 174.2 12.3 169.4 12.0 C 164.6 11.6 160.2 10.1 155.4 10.0 Z",
+  bass: "M 91.6 13.5 C 87.4 12.6 80.5 18.0 76.0 21.6 C 71.4 25.2 67.4 30.0 64.4 34.9 C 61.3 39.9 59.3 45.7 57.6 51.4 C 55.9 57.0 54.9 63.0 54.4 68.8 C 53.8 74.7 54.2 80.7 54.2 86.7 C 54.1 92.6 53.9 98.6 54.2 104.5 C 54.5 110.4 54.8 116.3 55.8 122.2 C 56.8 128.0 58.5 133.8 60.0 139.5 C 61.5 145.2 63.2 150.9 65.0 156.6 C 66.7 162.3 68.8 167.9 70.4 173.6 C 72.0 179.3 73.5 185.1 74.6 190.9 C 75.7 196.7 76.6 202.6 77.0 208.5 C 77.4 214.4 77.4 220.4 77.0 226.3 C 76.6 232.2 75.9 238.2 74.8 244.0 C 73.6 249.7 71.9 255.5 69.9 261.1 C 67.9 266.6 65.2 272.0 62.7 277.4 C 60.3 282.8 57.8 288.2 55.3 293.6 C 52.8 299.0 50.0 304.3 47.7 309.7 C 45.4 315.2 43.1 320.7 41.3 326.3 C 39.4 331.9 37.8 337.7 36.6 343.5 C 35.3 349.3 34.4 355.2 33.9 361.1 C 33.5 367.0 33.5 373.0 33.9 378.9 C 34.4 384.8 35.4 390.7 36.7 396.4 C 38.1 402.2 39.7 408.0 42.0 413.4 C 44.4 418.8 47.4 424.1 50.8 428.9 C 54.2 433.8 58.1 438.3 62.4 442.4 C 66.6 446.5 71.3 450.3 76.2 453.6 C 81.1 456.9 86.3 460.0 91.7 462.4 C 97.1 464.7 102.9 466.4 108.7 467.7 C 114.4 468.9 120.4 469.5 126.3 469.9 C 132.2 470.3 138.2 470.0 144.1 470.0 C 150.1 470.0 156.0 470.0 161.9 470.0 C 167.9 470.0 173.8 470.0 179.8 470.0 C 185.7 470.0 191.6 470.0 197.6 470.0 C 203.5 470.0 209.5 470.0 215.4 470.0 C 221.3 470.0 227.3 470.2 233.2 470.0 C 239.1 469.8 245.1 470.0 251.0 469.1 C 256.8 468.2 262.6 466.5 268.2 464.5 C 273.7 462.5 279.3 460.1 284.3 457.0 C 289.4 454.0 294.2 450.4 298.6 446.4 C 302.9 442.5 307.1 438.0 310.5 433.2 C 313.8 428.4 316.6 423.0 318.9 417.6 C 321.1 412.1 322.8 406.3 324.0 400.5 C 325.2 394.7 325.7 388.8 326.1 382.9 C 326.4 377.0 326.4 371.0 326.1 365.0 C 325.7 359.1 325.0 353.2 323.9 347.4 C 322.8 341.6 321.0 335.9 319.3 330.2 C 317.6 324.5 315.6 318.9 313.6 313.3 C 311.6 307.7 309.4 302.2 307.1 296.7 C 304.7 291.3 302.0 286.0 299.4 280.7 C 296.8 275.3 294.0 270.1 291.5 264.7 C 289.1 259.3 286.4 253.8 284.9 248.1 C 283.5 242.4 282.7 236.3 283.0 230.5 C 283.3 224.7 284.8 218.8 286.7 213.2 C 288.5 207.6 291.7 202.4 293.9 196.9 C 296.1 191.4 298.1 185.8 299.7 180.1 C 301.3 174.3 302.5 168.5 303.4 162.6 C 304.3 156.8 304.9 150.8 305.3 145.0 C 305.7 139.1 304.0 132.6 306.0 127.5 C 308.0 122.5 317.9 118.0 317.4 114.8 C 317.0 111.7 308.3 110.7 303.2 108.6 C 298.1 106.5 292.3 103.2 286.7 102.2 C 281.1 101.2 274.0 100.0 269.8 102.5 C 265.5 105.1 263.3 112.2 261.1 117.6 C 258.9 123.0 259.0 129.5 256.5 134.7 C 254.0 140.0 250.4 145.3 246.0 148.9 C 241.5 152.4 235.2 155.8 229.8 155.9 C 224.4 156.1 217.5 153.4 213.7 149.7 C 209.8 146.0 208.0 139.4 206.9 133.8 C 205.7 128.1 206.7 121.9 206.7 115.9 C 206.6 110.0 206.9 104.0 206.5 98.1 C 206.2 92.2 204.9 86.4 204.5 80.4 C 204.1 74.5 204.2 68.6 204.1 62.6 C 204.1 56.7 204.1 50.8 204.1 44.8 C 204.1 38.9 204.9 32.6 204.1 27.0 C 203.3 21.4 203.0 13.9 199.3 11.1 C 195.5 8.2 187.5 10.1 181.6 10.0 C 175.6 9.9 168.1 8.0 163.7 10.3 C 159.4 12.6 157.3 18.6 155.6 23.8 C 153.9 29.0 153.8 35.6 153.4 41.5 C 153.1 47.4 153.3 53.4 153.3 59.3 C 153.3 65.2 153.6 71.2 153.3 77.1 C 152.9 83.0 154.1 90.4 151.2 94.6 C 148.4 98.9 141.3 102.6 136.2 102.6 C 131.2 102.7 124.7 98.8 120.7 94.9 C 116.6 91.1 113.9 85.0 111.8 79.6 C 109.7 74.1 108.9 68.1 107.8 62.3 C 106.8 56.4 106.8 50.4 105.6 44.6 C 104.5 38.8 103.4 32.6 101.1 27.4 C 98.7 22.2 95.8 14.5 91.6 13.5 Z",
+  xiphos: "M 322.2 10.0 C 320.4 9.0 312.3 17.0 308.2 21.0 C 304.0 25.0 300.8 29.2 297.2 33.8 C 293.7 38.5 290.3 44.0 286.8 48.8 C 283.4 53.6 279.6 57.8 276.4 62.7 C 273.2 67.6 270.8 73.1 267.6 78.2 C 264.4 83.2 261.2 88.6 257.2 93.1 C 253.2 97.6 248.7 102.1 243.6 105.2 C 238.4 108.3 231.8 110.5 226.3 111.5 C 220.8 112.4 212.5 108.2 210.7 110.8 C 208.9 113.4 214.7 121.6 215.6 126.9 C 216.4 132.1 218.6 139.0 215.9 142.3 C 213.3 145.5 205.4 145.7 199.6 146.5 C 193.8 147.3 187.1 147.5 181.1 147.1 C 175.1 146.8 167.6 147.4 163.6 144.4 C 159.6 141.4 156.5 134.3 157.0 129.3 C 157.4 124.4 164.9 120.2 166.1 114.7 C 167.3 109.2 167.4 99.7 164.1 96.4 C 160.9 93.0 151.6 97.1 146.7 94.5 C 141.7 91.9 137.8 85.8 134.5 80.7 C 131.3 75.7 128.9 69.9 127.1 64.1 C 125.2 58.4 126.1 47.0 123.5 46.4 C 120.9 45.7 114.6 55.1 111.6 60.1 C 108.6 65.2 105.9 70.8 105.6 76.6 C 105.3 82.3 108.4 88.6 109.9 94.6 C 111.4 100.6 113.0 106.5 114.5 112.5 C 116.1 118.4 117.5 124.5 119.0 130.5 C 120.5 136.5 122.0 142.4 123.4 148.5 C 124.7 154.5 126.4 160.5 127.0 166.6 C 127.6 172.7 127.9 179.1 126.9 185.1 C 125.8 191.0 122.6 196.7 120.5 202.5 C 118.4 208.3 116.1 214.0 114.0 219.9 C 111.9 225.7 110.1 231.6 107.9 237.4 C 105.7 243.1 103.0 248.5 100.7 254.2 C 98.3 259.8 96.1 265.7 94.0 271.4 C 91.8 277.1 89.6 282.7 87.9 288.5 C 86.1 294.2 85.5 300.5 83.5 306.1 C 81.5 311.8 78.0 317.0 75.7 322.4 C 73.4 327.8 71.8 333.0 69.7 338.5 C 67.7 344.1 65.4 350.2 63.3 355.7 C 61.2 361.1 58.7 366.2 56.9 371.4 C 55.1 376.5 54.4 381.5 52.5 386.6 C 50.6 391.6 47.8 396.3 45.5 401.6 C 43.2 406.9 40.4 413.4 38.6 418.2 C 36.8 423.0 36.4 425.4 34.5 430.2 C 32.7 435.0 29.8 441.3 27.7 447.0 C 25.6 452.6 21.9 460.2 21.9 464.0 C 21.9 467.9 24.1 470.8 27.7 470.0 C 31.2 469.2 37.8 462.9 42.9 459.3 C 48.0 455.8 54.0 453.0 58.0 448.6 C 62.1 444.2 63.8 438.0 67.3 432.9 C 70.7 427.9 74.7 423.1 78.6 418.2 C 82.4 413.4 86.5 408.7 90.3 403.8 C 94.1 399.0 97.4 393.8 101.5 389.2 C 105.5 384.6 110.4 380.8 114.6 376.3 C 118.8 371.8 122.3 366.9 126.4 362.4 C 130.5 358.0 134.8 353.6 139.1 349.4 C 143.5 345.1 147.8 341.1 152.3 337.0 C 156.8 332.9 161.6 328.7 166.2 324.7 C 170.8 320.6 175.0 316.1 180.1 312.7 C 185.2 309.2 190.8 306.2 196.6 304.2 C 202.3 302.2 208.6 300.5 214.6 300.6 C 220.6 300.8 226.8 302.8 232.6 304.9 C 238.4 306.9 245.7 308.9 249.4 312.8 C 253.1 316.8 251.1 326.5 254.7 328.5 C 258.3 330.4 266.1 323.3 271.1 324.7 C 276.0 326.1 279.8 332.9 284.4 336.8 C 288.9 340.8 293.3 345.0 298.4 348.2 C 303.6 351.5 309.6 353.7 315.2 356.3 C 320.8 359.0 328.2 363.9 332.0 364.1 C 335.9 364.3 338.4 361.5 338.1 357.6 C 337.8 353.7 333.0 346.4 330.3 340.7 C 327.7 335.1 325.1 329.5 322.4 323.9 C 319.8 318.3 317.2 312.7 314.6 307.0 C 311.9 301.4 309.3 295.8 306.6 290.2 C 304.0 284.6 301.4 279.0 298.8 273.3 C 296.1 267.7 293.5 262.1 290.8 256.5 C 288.2 250.9 285.5 245.3 283.0 239.6 C 280.5 234.0 277.9 228.3 275.7 222.5 C 273.6 216.7 271.4 210.8 270.2 204.7 C 268.9 198.7 268.2 192.4 268.3 186.3 C 268.4 180.1 269.5 173.9 270.9 167.9 C 272.2 161.9 274.6 156.0 276.5 150.1 C 278.4 144.3 280.3 138.4 282.3 132.5 C 284.3 126.6 286.3 120.8 288.4 114.9 C 290.4 109.1 292.5 103.2 294.5 97.4 C 296.5 91.5 298.5 85.6 300.5 79.7 C 302.5 73.9 304.6 68.0 306.6 62.2 C 308.6 56.3 310.7 50.4 312.7 44.6 C 314.7 38.7 317.2 32.7 318.8 27.0 C 320.3 21.2 323.9 11.0 322.2 10.0 Z"
+};
+
+/* ---- Guitar definitions: hardware placed from the reference photos (360x480 box) ---- */
+const GUITARS = {
+  electric: {
+    label: "Electric", sub: "Superstrat · HSH",
+    defColor: "#a31616", defFinish: "sunburst",
+    neck: { x0: 154, x1: 202, endY: 115, inlay: "dot", strings: 6 },
+    hw: "electric",
+    pickups: [
+      { x: 178, y: 144, w: 66, h: 26, type: "humbucker" },
+      { x: 178, y: 208, w: 56, h: 13, type: "single" },
+      { x: 178, y: 272, w: 66, h: 26, type: "humbucker" }
+    ],
+    bridge: { x: 178, y: 330, w: 74, h: 26, type: "trem" },
+    knobs: [ { x: 234, y: 278 }, { x: 249, y: 336 } ],
+    selector: { x: 219, y: 231, angle: -0.5 }
+  },
+  acoustic: {
+    label: "Acoustic", sub: "Martin style · No cutaway",
+    defColor: "#dcb87e", defFinish: "solid",
+    neck: { x0: 168, x1: 213, endY: 92, inlay: "dot", strings: 6 },
+    hw: "acoustic",
+    soundhole: { x: 180, y: 124, r: 40 },
+    guard: "M 210 55 C 245 48 272 70 270 105 C 268 138 244 158 222 148 C 202 138 198 82 210 55 Z",
+    guardScrews: [[216, 66], [258, 142]],
+    bridge: { x: 180, y: 260, w: 112, h: 22, type: "acoustic" },
+    knobs: []
+  },
+  bass: {
+    label: "Bass", sub: "Precision style",
+    defColor: "#b06a1a", defFinish: "sunburst",
+    neck: { x0: 154, x1: 202, endY: 140, inlay: "dot", strings: 4 },
+    hw: "bass",
+    pickups: [
+      { x: 152, y: 163, w: 34, h: 16, type: "split" },
+      { x: 212, y: 177, w: 34, h: 16, type: "split" }
+    ],
+    guard: "M 62 78 C 95 45 145 30 195 30 C 255 30 300 50 308 90 C 314 122 298 146 270 155 C 248 162 232 152 224 136 C 216 120 210 100 195 88 C 176 73 148 66 120 70 C 94 74 68 84 62 78 Z",
+    guardScrews: [[76, 84], [296, 84], [292, 138], [120, 44]],
+    bridge: { x: 180, y: 350, w: 66, h: 20, type: "bass" },
+    knobs: [ { x: 292, y: 269 }, { x: 303, y: 340 } ]
+  },
+  xiphos: {
+    label: "Anna Cara's Ibanez Xiphos", sub: "X-style · Metallic purple",
+    defColor: "#93307f", defFinish: "solid",
+    neck: { x0: 158, x1: 190, endY: 112, inlay: "shark", strings: 6 },
+    hw: "xiphos",
+    pickups: [
+      { x: 188, y: 125, w: 62, h: 24, type: "humbucker" },
+      { x: 188, y: 215, w: 62, h: 24, type: "humbucker" }
+    ],
+    bridge: { x: 188, y: 256, w: 68, h: 22, type: "floyd" },
+    knobs: [ { x: 234, y: 232 }, { x: 242, y: 265 } ]
+  }
+};
+
+const BODY_COLORS = ["#FF0175","#D21F1F","#E86A1C","#F2B705","#2A9D8F","#4361EE","#7B2CBF","#93307F","#1A1A1A","#F5F0E6"];
+const GEM_COLORS  = ["#FF0175","#FF2E63","#FFD700","#00E5FF","#7CFC00","#B388FF","#FF8C00","#FFFFFF","#FF6B9D","#00FFC2"];
+const GEM_SHAPES  = ["round","star","heart","diamond","teardrop"];
+const GEM_VALUE   = { round: 3, star: 5, heart: 4, diamond: 6, teardrop: 4 };
+const FINISHES    = ["solid","sunburst","glitter"];
+const CHALLENGES  = ["Vintage country sparkle","Punk rock riot","Disco diva","Midnight glam","Bubblegum pop","Heavy metal bling","Retro 70s shine","Goth glitter","Festival fever","Pretty in pink","Stadium rock shine","Neon nights"];
+const MILESTONES  = [[10,"Getting sparkly!"],[25,"Bling-tastic!"],[42,"Full glam mode!"],[75,"Disco ball status!"],[100,"MAXIMUM SPARKLE!"]];
+
+/* ---- State ---- */
+const state = {
+  guitar: "electric",
+  bodyColor: GUITARS.electric.defColor,
+  finish: GUITARS.electric.defFinish,
+  gemShape: "round",
+  gemColor: "#FF0175",
+  gemSize: 15,
+  eraser: false,
+  muted: false,
+  gems: [],        // {x,y,shape,color,size,rot}
+  strokes: [],     // arrays of gem indexes per stroke
+  challenge: ""
+};
+
+/* ---- Color helpers ---- */
+function hexRGB(h){ h=h.replace("#",""); return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]; }
+function rgbHex(r,g,b){ const c=v=>Math.max(0,Math.min(255,Math.round(v))); return "#"+[c(r),c(g),c(b)].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+function shade(hex, amt){ const [r,g,b]=hexRGB(hex); return rgbHex(r+amt, g+amt, b+amt); }
+function mix(hexA, hexB, t){ const a=hexRGB(hexA), b=hexRGB(hexB); return rgbHex(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t); }
+function hexA(hex, a){ const [r,g,b]=hexRGB(hex); return `rgba(${r},${g},${b},${a})`; }
+function lighten(hex, amt){ return shade(hex, amt); }
+
+/* ---- Canvas setup ---- */
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const W = 720, H = 960, S = 2; // 2x of the 360x480 box
+const staticCanvas = document.createElement("canvas");
+staticCanvas.width = W; staticCanvas.height = H;
+const sctx = staticCanvas.getContext("2d");
+// hit-test context (box coords, no scale)
+const hitCanvas = document.createElement("canvas");
+hitCanvas.width = 360; hitCanvas.height = 480;
+const hitCtx = hitCanvas.getContext("2d");
+
+const bodyPath2D = {};
+for (const k in BODY_PATHS) bodyPath2D[k] = new Path2D(BODY_PATHS[k]);
+
+let glitterTex = null;      // offscreen glitter texture for current color
+let twinkles = [];          // animated sparkles (box coords)
+let particles = [];         // placement burst particles
+let staticDirty = true;
+let lastFrame = 0;
+
+function bodyCenter(g){
+  // rough center of the body path bbox per guitar
+  const c = { electric:[180,260], acoustic:[180,240], bass:[180,260], xiphos:[185,250] };
+  return c[g];
+}
+
+/* ================= PAINT ================= */
+function makeGlitterTexture(baseColor){
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  // base: the body color, deepened so speckles pop
+  g.fillStyle = shade(baseColor, -22); g.fillRect(0, 0, W, H);
+  // dense field of tiny reflective specks: silver/white + tinted + color pops
+  const light = lighten(baseColor, 70), pale = lighten(baseColor, 38);
+  for (let i = 0; i < 9000; i++){
+    const x = Math.random()*W, y = Math.random()*H;
+    const r = Math.random();
+    let col, a = 0.25 + Math.random()*0.75;
+    if (r < 0.52)      col = `rgba(255,255,255,${a})`;
+    else if (r < 0.78) col = `rgba(235,235,245,${a*0.85})`;
+    else if (r < 0.92) col = hexA(pale, a);
+    else               col = hexA(light, a);
+    const s = 0.8 + Math.random()*2.6; // 0.4-1.7px in box coords
+    g.fillStyle = col;
+    if (Math.random() < 0.28){
+      // cross glint
+      g.save(); g.translate(x, y); g.rotate(Math.random()*Math.PI);
+      g.fillRect(-s, -s*0.22, s*2, s*0.44);
+      g.fillRect(-s*0.22, -s, s*0.44, s*2);
+      g.restore();
+    } else if (Math.random() < 0.5){
+      g.beginPath(); g.moveTo(x, y-s); g.lineTo(x+s*0.7, y); g.lineTo(x, y+s); g.lineTo(x-s*0.7, y); g.closePath(); g.fill();
+    } else {
+      g.fillRect(x-s/2, y-s/2, s, s);
+    }
+  }
+  // a few bigger hero glints
+  for (let i = 0; i < 90; i++){
+    const x = Math.random()*W, y = Math.random()*H, s = 3 + Math.random()*4;
+    g.fillStyle = `rgba(255,255,255,${0.5+Math.random()*0.5})`;
+    g.save(); g.translate(x, y); g.rotate(Math.random()*Math.PI);
+    g.fillRect(-s, -s*0.18, s*2, s*0.36);
+    g.fillRect(-s*0.18, -s, s*0.36, s*2);
+    g.restore();
+  }
+  return c;
+}
+
+function paintBody(g){
+  const key = state.guitar, color = state.bodyColor, finish = state.finish;
+  const path = bodyPath2D[key];
+  const [cx, cy] = bodyCenter(key);
+  g.save();
+  g.scale(S, S);
+  // drop shadow
+  g.save();
+  g.translate(0, 12);
+  g.fillStyle = "rgba(0,0,0,0.55)";
+  g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = 18;
+  g.fill(path);
+  g.restore();
+
+  g.save();
+  g.clip(path);
+  if (finish === "glitter"){
+    if (!glitterTex) glitterTex = makeGlitterTexture(color);
+    g.drawImage(glitterTex, 0, 0, 360, 480);
+    // soften the texture toward the edges so it reads as paint, not wallpaper
+    const edge = g.createRadialGradient(cx, cy, 60, cx, cy, 300);
+    edge.addColorStop(0, "rgba(0,0,0,0)");
+    edge.addColorStop(0.75, "rgba(0,0,0,0)");
+    edge.addColorStop(1, "rgba(0,0,0,0.38)");
+    g.fillStyle = edge; g.fillRect(0, 0, 360, 480);
+  } else if (finish === "sunburst"){
+    const rg = g.createRadialGradient(cx, cy, 30, cx, cy, 290);
+    rg.addColorStop(0, color);
+    rg.addColorStop(0.45, color);
+    rg.addColorStop(0.68, shade(color, -55));
+    rg.addColorStop(0.86, shade(color, -110));
+    rg.addColorStop(1, "#0c0202");
+    g.fillStyle = rg; g.fillRect(0, 0, 360, 480);
+  } else {
+    // solid: vertical lacquer gradient (lighter up top, deeper at the bottom)
+    const lg = g.createLinearGradient(0, 0, 0, 480);
+    lg.addColorStop(0, lighten(color, 26));
+    lg.addColorStop(0.45, color);
+    lg.addColorStop(1, shade(color, -34));
+    g.fillStyle = lg; g.fillRect(0, 0, 360, 480);
+    if (key === "xiphos"){
+      // metallic flake: fine reflective speckles in the purple
+      for (let i = 0; i < 2600; i++){
+        const x = Math.random()*360, y = Math.random()*480;
+        const a = 0.08 + Math.random()*0.30;
+        g.fillStyle = Math.random() < 0.6 ? `rgba(255,255,255,${a})` : hexA(lighten(color, 60), a);
+        const s = 0.5 + Math.random()*1.1;
+        g.fillRect(x, y, s, s);
+      }
+    }
+  }
+
+  if (key === "acoustic"){
+    // spruce wood grain: fine, mostly straight vertical grain lines
+    for (let i = 0; i < 130; i++){
+      const x0 = 12 + Math.random()*336;
+      const dark = Math.random() < 0.35;
+      g.strokeStyle = dark ? `rgba(90,55,20,${0.05+Math.random()*0.10})` : `rgba(150,100,40,${0.05+Math.random()*0.08})`;
+      g.lineWidth = 0.6 + Math.random()*1.4;
+      g.beginPath();
+      let x = x0;
+      g.moveTo(x, 0);
+      for (let y = 0; y <= 480; y += 24){
+        x = x0 + Math.sin(y/70 + x0)*2.2 + (Math.random()-0.5)*1.2;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    // warm honey banding near the center
+    const warm = g.createLinearGradient(120, 0, 240, 0);
+    warm.addColorStop(0, "rgba(180,120,50,0)");
+    warm.addColorStop(0.5, "rgba(180,120,50,0.10)");
+    warm.addColorStop(1, "rgba(180,120,50,0)");
+    g.fillStyle = warm; g.fillRect(0, 0, 360, 480);
+  }
+
+  // clear-coat gloss: one very soft sheen in the upper-left, nothing else
+  g.globalCompositeOperation = "screen";
+  const gloss = g.createRadialGradient(105, 105, 10, 105, 105, 260);
+  gloss.addColorStop(0, "rgba(255,255,255,0.13)");
+  gloss.addColorStop(0.55, "rgba(255,255,255,0.05)");
+  gloss.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = gloss;
+  g.fillRect(0, 0, 360, 480);
+  g.globalCompositeOperation = "source-over";
+  g.restore(); // unclip
+
+  // rim: dark inner edge + faint light rim, for depth
+  // (context is already scaled 2x here; do NOT scale again)
+  g.save();
+  g.clip(path);
+  g.lineWidth = 10; g.strokeStyle = "rgba(0,0,0,0.30)"; g.stroke(path);
+  g.lineWidth = 2; g.strokeStyle = "rgba(255,255,255,0.16)"; g.stroke(path);
+  g.restore();
+  g.restore(); // unscale
+}
+
+/* ================= FRETBOARD + HARDWARE ================= */
+function chromeGrad(g, x0, y0, x1, y1){
+  const gr = g.createLinearGradient(x0, y0, x1, y1);
+  gr.addColorStop(0, "#f4f4f4"); gr.addColorStop(0.35, "#b9b9b9");
+  gr.addColorStop(0.55, "#6f6f6f"); gr.addColorStop(0.75, "#e6e6e6");
+  gr.addColorStop(1, "#8d8d8d");
+  return gr;
+}
+function drawFretboard(g){
+  const gt = GUITARS[state.guitar], n = gt.neck;
+  const topW = (n.x1 - n.x0), botW = topW + 10;
+  const xTopL = n.x0, xTopR = n.x1;
+  const xBotL = n.x0 - 5, xBotR = n.x1 + 5;
+  g.save(); g.scale(S, S);
+  // board
+  const bg = g.createLinearGradient(xTopL, 0, xTopR, 0);
+  bg.addColorStop(0, "#2a160c"); bg.addColorStop(0.5, "#4a2c17"); bg.addColorStop(1, "#241207");
+  g.fillStyle = bg;
+  g.beginPath();
+  g.moveTo(xTopL, -30); g.lineTo(xTopR, -30);
+  g.lineTo(xBotR, n.endY); g.lineTo(xBotL, n.endY);
+  g.closePath(); g.fill();
+  // frets (12th-root-of-2 spacing, nut at top)
+  const nutY = -30, endY = n.endY;
+  const L = (endY - nutY) * 2.6; // scale length beyond the visible stub
+  g.strokeStyle = "rgba(210,200,180,0.85)"; g.lineWidth = 1.1;
+  for (let f = 1; f <= 9; f++){
+    const y = nutY + L * (1 - Math.pow(2, -f/12));
+    if (y < -4 || y > endY - 4) continue;
+    const t = (y - nutY) / (endY - nutY);
+    const xl = xTopL + (xBotL - xTopL) * t, xr = xTopR + (xBotR - xTopR) * t;
+    g.beginPath(); g.moveTo(xl, y); g.lineTo(xr, y); g.stroke();
+  }
+  // inlays
+  const cxm = (n.x0 + n.x1) / 2;
+  const inlayY = f => nutY + L * (1 - Math.pow(2, -(f-0.5)/12));
+  if (n.inlay === "shark"){
+    g.fillStyle = "#e8e2d2";
+    [3, 5, 7].forEach(f => {
+      const y = inlayY(f); if (y > endY - 8) return;
+      g.beginPath(); g.moveTo(cxm - 9, y - 7); g.lineTo(cxm + 9, y - 2); g.lineTo(cxm - 9, y + 5); g.closePath(); g.fill();
+    });
+  } else {
+    g.fillStyle = "#e8e2d2";
+    [3, 5, 7].forEach(f => {
+      const y = inlayY(f); if (y > endY - 8) return;
+      g.beginPath(); g.arc(cxm, y, 3.2, 0, Math.PI*2); g.fill();
+    });
+  }
+  g.restore();
+}
+function humbucker(g, p){
+  g.save(); g.scale(S, S);
+  g.translate(p.x, p.y);
+  g.fillStyle = "#0d0d0d";
+  roundRect(g, -p.w/2, -p.h/2, p.w, p.h, 5); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.28)"; g.lineWidth = 1;
+  roundRect(g, -p.w/2, -p.h/2, p.w, p.h, 5); g.stroke();
+  // pole pieces: 2 rows of 6
+  for (let r = -1; r <= 1; r += 2){
+    for (let i = 0; i < 6; i++){
+      const px = -p.w/2 + 8 + i * ((p.w - 16) / 5);
+      const py = r * (p.h/4);
+      g.fillStyle = "#d9d9d9";
+      g.beginPath(); g.arc(px, py, 2.4, 0, Math.PI*2); g.fill();
+      g.fillStyle = "rgba(0,0,0,0.4)";
+      g.beginPath(); g.arc(px, py, 1.1, 0, Math.PI*2); g.fill();
+    }
+  }
+  g.restore();
+}
+function singleCoil(g, p){
+  g.save(); g.scale(S, S);
+  g.translate(p.x, p.y);
+  g.fillStyle = "#0d0d0d";
+  roundRect(g, -p.w/2, -p.h/2, p.w, p.h, 6); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 1;
+  roundRect(g, -p.w/2, -p.h/2, p.w, p.h, 6); g.stroke();
+  for (let i = 0; i < 6; i++){
+    const px = -p.w/2 + 7 + i * ((p.w - 14) / 5);
+    g.fillStyle = "#d9d9d9";
+    g.beginPath(); g.arc(px, 0, 2.2, 0, Math.PI*2); g.fill();
+  }
+  g.restore();
+}
+function splitCoil(g, p){
+  g.save(); g.scale(S, S);
+  g.translate(p.x, p.y);
+  g.fillStyle = "#0d0d0d";
+  roundRect(g, -p.w/2, -p.h/2, p.w, p.h, 3); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.25)"; g.lineWidth = 1;
+  roundRect(g, -p.w/2, -p.h/2, p.w, p.h, 3); g.stroke();
+  for (let i = 0; i < 2; i++){
+    const px = -p.w/2 + 9 + i * (p.w - 18);
+    g.fillStyle = "#d9d9d9";
+    g.beginPath(); g.arc(px, 0, 2.4, 0, Math.PI*2); g.fill();
+  }
+  g.restore();
+}
+function roundRect(g, x, y, w, h, r){
+  g.beginPath();
+  g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r);
+  g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath();
+}
+function drawBridge(g){
+  const gt = GUITARS[state.guitar], b = gt.bridge;
+  g.save(); g.scale(S, S);
+  g.translate(b.x, b.y);
+  if (b.type === "trem" || b.type === "bass"){
+    g.fillStyle = chromeGrad(g, -b.w/2, -b.h/2, b.w/2, b.h/2);
+    roundRect(g, -b.w/2, -b.h/2, b.w, b.h, 4); g.fill();
+    g.strokeStyle = "rgba(0,0,0,0.45)"; g.lineWidth = 1;
+    roundRect(g, -b.w/2, -b.h/2, b.w, b.h, 4); g.stroke();
+    const n = b.type === "bass" ? 4 : 6;
+    for (let i = 0; i < n; i++){
+      const sx = -b.w/2 + 9 + i * ((b.w - 18) / (n - 1));
+      g.fillStyle = "#8f8f8f";
+      g.fillRect(sx - 3.5, -b.h/2 + 3, 7, b.h - 6);
+      g.fillStyle = "#e8e8e8";
+      g.fillRect(sx - 3.5, -b.h/2 + 3, 7, 2);
+    }
+    if (b.type === "trem"){
+      // trem arm
+      g.strokeStyle = "#d9d9d9"; g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.moveTo(b.w/2 - 4, 2); g.quadraticCurveTo(b.w/2 + 22, 6, b.w/2 + 30, -14); g.stroke();
+    }
+  } else if (b.type === "floyd"){
+    g.fillStyle = "#101010";
+    roundRect(g, -b.w/2, -b.h/2, b.w, b.h, 4); g.fill();
+    g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = 1;
+    roundRect(g, -b.w/2, -b.h/2, b.w, b.h, 4); g.stroke();
+    for (let i = 0; i < 6; i++){
+      const sx = -b.w/2 + 8 + i * ((b.w - 16) / 5);
+      g.fillStyle = "#3a3a3a"; g.fillRect(sx - 3, -b.h/2 + 2, 6, b.h - 4);
+      g.fillStyle = "#c9c9c9"; g.beginPath(); g.arc(sx, b.h/2 + 4, 2, 0, Math.PI*2); g.fill();
+    }
+  } else if (b.type === "acoustic"){
+    g.fillStyle = "#1c0f06";
+    roundRect(g, -b.w/2, -b.h/2, b.w, b.h, 6); g.fill();
+    g.strokeStyle = "rgba(255,255,255,0.18)"; g.lineWidth = 1;
+    roundRect(g, -b.w/2, -b.h/2, b.w, b.h, 6); g.stroke();
+    // saddle
+    g.fillStyle = "#efe6d0"; g.fillRect(-b.w/2 + 8, -2.5, b.w - 16, 5);
+    // six white bridge pins
+    for (let i = 0; i < 6; i++){
+      const px = -b.w/2 + 12 + i * ((b.w - 24) / 5);
+      g.fillStyle = "#f4efe2";
+      g.beginPath(); g.arc(px, 5.5, 3, 0, Math.PI*2); g.fill();
+      g.fillStyle = "#222";
+      g.beginPath(); g.arc(px, 5.5, 1.2, 0, Math.PI*2); g.fill();
+    }
+  }
+  g.restore();
+}
+function drawKnobs(g){
+  const gt = GUITARS[state.guitar];
+  g.save(); g.scale(S, S);
+  (gt.knobs || []).forEach(k => {
+    const rg = g.createRadialGradient(k.x - 3, k.y - 3, 1, k.x, k.y, 10);
+    rg.addColorStop(0, "#ffffff"); rg.addColorStop(0.45, "#c6c6c6");
+    rg.addColorStop(0.8, "#5f5f5f"); rg.addColorStop(1, "#2c2c2c");
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(k.x, k.y, 9, 0, Math.PI*2); g.fill();
+    g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 1;
+    g.beginPath(); g.arc(k.x, k.y, 9, 0, Math.PI*2); g.stroke();
+    g.strokeStyle = "rgba(0,0,0,0.65)"; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(k.x + 5, k.y - 6); g.stroke();
+  });
+  if (gt.selector){
+    g.save();
+    g.translate(gt.selector.x, gt.selector.y); g.rotate(gt.selector.angle);
+    g.fillStyle = chromeGrad(g, -8, -3, 8, 3);
+    roundRect(g, -8, -3, 16, 6, 3); g.fill();
+    g.fillStyle = "#111";
+    roundRect(g, -2, -8, 4, 12, 2); g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+function drawTortGuard(g, pathStr, screws){
+  g.save(); g.scale(S, S);
+  g.save();
+  g.clip(bodyPath2D[state.guitar]);
+  const p = new Path2D(pathStr);
+  g.fillStyle = "#3d1c07"; g.fill(p);
+  // mottled tortoiseshell, clipped to the guard itself (not the whole body)
+  g.save();
+  g.clip(p);
+  const cols = ["#7a3a10", "#2a0f04", "#c46a1e", "#5a2408", "#8a4a12"];
+  for (let i = 0; i < 70; i++){
+    const x = 40 + Math.random()*280, y = 20 + Math.random()*220;
+    g.fillStyle = cols[i % cols.length];
+    g.globalAlpha = 0.25 + Math.random()*0.4;
+    g.beginPath(); g.ellipse(x, y, 6 + Math.random()*16, 4 + Math.random()*10, Math.random()*3, 0, Math.PI*2); g.fill();
+  }
+  g.globalAlpha = 1;
+  // gloss on the guard
+  g.globalCompositeOperation = "screen";
+  g.fillStyle = "rgba(255,255,255,0.10)";
+  g.fillRect(0, 0, 360, 480);
+  g.globalCompositeOperation = "source-over";
+  g.restore(); // unclip guard
+  g.strokeStyle = "rgba(0,0,0,0.4)"; g.lineWidth = 1.5; g.stroke(p);
+  // guard screws (positions chosen inside each guard)
+  g.fillStyle = "#d9d9d9";
+  (screws || []).forEach(([sx, sy]) => {
+    g.beginPath(); g.arc(sx, sy, 2.2, 0, Math.PI*2); g.fill();
+  });
+  g.restore();
+  g.restore();
+}
+function drawSoundhole(g){
+  const gt = GUITARS[state.guitar], s = gt.soundhole;
+  g.save(); g.scale(S, S);
+  // rosette rings
+  g.fillStyle = "#0a0503";
+  g.beginPath(); g.arc(s.x, s.y, s.r, 0, Math.PI*2); g.fill();
+  g.strokeStyle = "#e8dcc0"; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(s.x, s.y, s.r + 4, 0, Math.PI*2); g.stroke();
+  g.strokeStyle = "#1a1a1a"; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(s.x, s.y, s.r + 7.5, 0, Math.PI*2); g.stroke();
+  // patterned rosette ring (tiny alternating dashes)
+  g.strokeStyle = "#c8a86a"; g.lineWidth = 3;
+  for (let a = 0; a < Math.PI*2; a += 0.22){
+    g.beginPath();
+    g.arc(s.x, s.y, s.r + 11, a, a + 0.11);
+    g.stroke();
+  }
+  g.strokeStyle = "#1a1a1a"; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(s.x, s.y, s.r + 14, 0, Math.PI*2); g.stroke();
+  // hole depth: subtle inner shadow at the bottom
+  const sh = g.createRadialGradient(s.x, s.y + 14, 4, s.x, s.y, s.r);
+  sh.addColorStop(0, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,0.85)");
+  g.fillStyle = sh;
+  g.beginPath(); g.arc(s.x, s.y, s.r, 0, Math.PI*2); g.fill();
+  g.restore();
+}
+function drawStrings(g){
+  const gt = GUITARS[state.guitar], n = gt.neck;
+  const nStr = n.strings;
+  const topY = -30, botY = gt.bridge ? gt.bridge.y : 300;
+  const xTopC = (n.x0 + n.x1) / 2, topSpread = (n.x1 - n.x0) - 10;
+  const xBotC = gt.bridge ? gt.bridge.x : xTopC;
+  const botSpread = gt.bridge ? gt.bridge.w - 16 : topSpread + 14;
+  g.save(); g.scale(S, S);
+  for (let i = 0; i < nStr; i++){
+    const t = nStr === 1 ? 0.5 : i / (nStr - 1);
+    const x0 = xTopC - topSpread/2 + t * topSpread;
+    const x1 = xBotC - botSpread/2 + t * botSpread;
+    g.strokeStyle = i < 2 ? "rgba(225,225,225,0.9)" : "rgba(200,200,200,0.75)";
+    g.lineWidth = i < 2 ? 1.3 : 0.9;
+    g.beginPath(); g.moveTo(x0, topY); g.lineTo(x1, botY); g.stroke();
+  }
+  g.restore();
+}
+
+/* ================= GEMS ================= */
+function gemPath(g, shape, x, y, s, rot){
+  g.save(); g.translate(x, y); g.rotate(rot);
+  g.beginPath();
+  if (shape === "round"){
+    g.arc(0, 0, s, 0, Math.PI*2);
+  } else if (shape === "star"){
+    for (let i = 0; i < 10; i++){
+      const a = -Math.PI/2 + i * Math.PI/5;
+      const r = i % 2 === 0 ? s : s*0.45;
+      const px = Math.cos(a)*r, py = Math.sin(a)*r;
+      i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+    }
+    g.closePath();
+  } else if (shape === "heart"){
+    g.moveTo(0, s*0.85);
+    g.bezierCurveTo(-s*1.15, -s*0.1, -s*0.62, -s*0.95, 0, -s*0.35);
+    g.bezierCurveTo(s*0.62, -s*0.95, s*1.15, -s*0.1, 0, s*0.85);
+    g.closePath();
+  } else if (shape === "diamond"){
+    g.moveTo(0, -s); g.lineTo(s*0.72, 0); g.lineTo(0, s); g.lineTo(-s*0.72, 0); g.closePath();
+  } else if (shape === "teardrop"){
+    g.moveTo(0, -s);
+    g.bezierCurveTo(s*0.85, -s*0.1, s*0.75, s*0.75, 0, s*0.9);
+    g.bezierCurveTo(-s*0.75, s*0.75, -s*0.85, -s*0.1, 0, -s);
+    g.closePath();
+  }
+  g.restore();
+  return g;
+}
+function drawGem(g, gem){
+  const { x, y, shape, color, size, rot } = gem;
+  const s = size;
+  g.save(); g.scale(S, S);
+  const rg = g.createRadialGradient(x - s*0.3, y - s*0.35, s*0.1, x, y, s*1.1);
+  rg.addColorStop(0, "#ffffff");
+  rg.addColorStop(0.35, lighten(color, 45));
+  rg.addColorStop(0.75, color);
+  rg.addColorStop(1, shade(color, -60));
+  gemPath(g, shape, x, y, s, rot);
+  g.fillStyle = rg; g.fill();
+  g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 0.8; g.stroke();
+  if (shape === "diamond"){
+    g.strokeStyle = "rgba(255,255,255,0.5)"; g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(x, y - s); g.lineTo(x, y + s); g.moveTo(x - s*0.72, y); g.lineTo(x + s*0.72, y); g.stroke();
+  }
+  // specular glint
+  g.fillStyle = "rgba(255,255,255,0.9)";
+  g.beginPath(); g.arc(x - s*0.3, y - s*0.35, Math.max(1, s*0.16), 0, Math.PI*2); g.fill();
+  g.restore();
+}
+
+/* ================= RENDER ================= */
+function renderStatic(){
+  const g = sctx;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#050505"; g.fillRect(0, 0, W, H);
+  paintBody(g);
+  drawFretboard(g);
+  const gt = GUITARS[state.guitar];
+  if (gt.guard) drawTortGuard(g, gt.guard, gt.guardScrews);
+  if (gt.soundhole) drawSoundhole(g);
+  (gt.pickups || []).forEach(p => {
+    if (p.type === "humbucker") humbucker(g, p);
+    else if (p.type === "single") singleCoil(g, p);
+    else if (p.type === "split") splitCoil(g, p);
+  });
+  if (gt.bridge) drawBridge(g);
+  drawKnobs(g);
+  drawStrings(g);
+  // gems, clipped to the body
+  g.save(); g.scale(S, S);
+  g.clip(bodyPath2D[state.guitar]);
+  g.restore();
+  state.gems.forEach(gem => {
+    // draw each gem clipped to body
+    sctx.save(); sctx.scale(S, S);
+    sctx.clip(bodyPath2D[state.guitar]);
+    sctx.restore();
+    drawGem(sctx, gem);
+  });
+  staticDirty = false;
+}
+
+function randomPointInBody(){
+  for (let i = 0; i < 200; i++){
+    const x = 10 + Math.random()*340, y = 10 + Math.random()*460;
+    if (hitCtx.isPointInPath(bodyPath2D[state.guitar], x, y)) return { x, y };
+  }
+  return { x: 180, y: 260 };
+}
+function seedTwinkles(){
+  twinkles = [];
+  if (state.finish !== "glitter") return;
+  for (let i = 0; i < 16; i++){
+    const p = randomPointInBody();
+    twinkles.push({ x: p.x, y: p.y, phase: Math.random()*Math.PI*2, speed: 0.8 + Math.random()*1.6, size: 3 + Math.random()*5 });
+  }
+}
+function drawTwinkle(g, t){
+  g.save(); g.scale(S, S);
+  twinkles.forEach(tw => {
+    const a = Math.pow(Math.max(0, Math.sin(t * tw.speed + tw.phase)), 3);
+    if (a < 0.03) return;
+    const s = tw.size;
+    g.fillStyle = `rgba(255,255,255,${0.85 * a})`;
+    g.save(); g.translate(tw.x, tw.y);
+    g.fillRect(-s, -s*0.16, s*2, s*0.32);
+    g.fillRect(-s*0.16, -s, s*0.32, s*2);
+    g.restore();
+  });
+  g.restore();
+}
+function drawParticles(g){
+  g.save(); g.scale(S, S);
+  particles.forEach(p => {
+    const a = Math.max(0, p.life);
+    g.fillStyle = `rgba(255,255,255,${a})`;
+    g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+    const s = p.size * (0.5 + a*0.5);
+    g.fillRect(-s, -s*0.18, s*2, s*0.36);
+    g.fillRect(-s*0.18, -s, s*0.36, s*2);
+    g.restore();
+  });
+  g.restore();
+}
+function frame(ts){
+  const t = ts / 1000;
+  if (staticDirty) renderStatic();
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(staticCanvas, 0, 0);
+  if (state.finish === "glitter") drawTwinkle(ctx, t);
+  if (particles.length){
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.03; p.rot += 0.1; });
+    particles = particles.filter(p => p.life > 0);
+    drawParticles(ctx);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= SOUND ================= */
+let audioCtx = null;
+function bling(){
+  if (state.muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    [1760, 2349].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      const t0 = audioCtx.currentTime + i * 0.07;
+      gn.gain.setValueAtTime(0.0001, t0);
+      gn.gain.exponentialRampToValueAtTime(0.09, t0 + 0.015);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+      o.connect(gn); gn.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + 0.25);
+    });
+  } catch(e){ /* no audio, no problem */ }
+}
+
+/* ================= GAME LOGIC ================= */
+function score(){
+  return state.gems.reduce((s, g) => s + GEM_VALUE[g.shape], 0);
+}
+function updateScore(){
+  document.getElementById("gemCount").textContent = state.gems.length;
+  document.getElementById("sparkleScore").textContent = score();
+  let msg = "";
+  for (const [n, m] of MILESTONES) if (state.gems.length >= n) msg = m;
+  document.getElementById("milestone").textContent = msg;
+}
+function placeGem(x, y){
+  if (!hitCtx.isPointInPath(bodyPath2D[state.guitar], x, y)) return false;
+  const gem = { x, y, shape: state.gemShape, color: state.gemColor, size: state.gemSize, rot: (Math.random()-0.5)*0.6 };
+  state.gems.push(gem);
+  state.strokes[state.strokes.length - 1].push(state.gems.length - 1);
+  for (let i = 0; i < 7; i++){
+    const a = Math.random()*Math.PI*2, sp = 1 + Math.random()*2.4;
+    particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 0.8, life: 1, size: 3 + Math.random()*3, rot: Math.random()*3 });
+  }
+  bling();
+  staticDirty = true;
+  updateScore();
+  return true;
+}
+function eraseAt(x, y){
+  const R = 26;
+  let removed = false;
+  state.gems = state.gems.filter(g => {
+    const d = Math.hypot(g.x - x, g.y - y);
+    if (d < R + g.size * 0.5){ removed = true; return false; }
+    return true;
+  });
+  if (removed){ state.strokes = state.strokes.map(s => s.filter(i => i < state.gems.length)); staticDirty = true; updateScore(); }
+}
+function autoBedazzle(){
+  state.strokes.push([]);
+  for (let i = 0; i < 42; i++){
+    const p = randomPointInBody();
+    const shape = GEM_SHAPES[Math.floor(Math.random()*GEM_SHAPES.length)];
+    const color = GEM_COLORS[Math.floor(Math.random()*GEM_COLORS.length)];
+    const size = 9 + Math.random()*13;
+    state.gems.push({ x: p.x, y: p.y, shape, color, size, rot: (Math.random()-0.5)*0.6 });
+    state.strokes[state.strokes.length - 1].push(state.gems.length - 1);
+  }
+  staticDirty = true; updateScore();
+  document.getElementById("milestone").textContent = "Surprise! 42 gems, just like that.";
+}
+function setGuitar(key){
+  state.guitar = key;
+  const gt = GUITARS[key];
+  state.bodyColor = gt.defColor;
+  state.finish = gt.defFinish;
+  state.gems = []; state.strokes = [];
+  glitterTex = null;
+  seedTwinkles();
+  staticDirty = true; updateScore();
+  document.getElementById("milestone").textContent = "";
+  document.querySelectorAll(".pick-btn").forEach(b => b.classList.toggle("active", b.dataset.guitar === key));
+  syncBodyColorUI(); syncFinishUI();
+}
+function syncBodyColorUI(){
+  document.querySelectorAll("#bodyColorRow .sw").forEach(b => b.classList.toggle("active", b.dataset.color.toLowerCase() === state.bodyColor.toLowerCase()));
+  const cp = document.getElementById("customBodyColor");
+  if (cp) cp.value = state.bodyColor;
+}
+function syncFinishUI(){
+  document.querySelectorAll("#finishRow .fin-btn").forEach(b => b.classList.toggle("active", b.dataset.finish === state.finish));
+}
+function setFinish(f){
+  state.finish = f;
+  if (f === "glitter"){ glitterTex = null; seedTwinkles(); }
+  else { twinkles = []; }
+  staticDirty = true; syncFinishUI();
+}
+function setBodyColor(c){
+  state.bodyColor = c;
+  glitterTex = null;
+  staticDirty = true; syncBodyColorUI();
+}
+
+/* ================= POINTER INPUT ================= */
+let drawing = false, lastPt = null;
+function canvasPoint(e){
+  const r = canvas.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width * 360;
+  const py = (e.clientY - r.top) / r.height * 480;
+  return { x: px, y: py };
+}
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  const p = canvasPoint(e);
+  drawing = true; lastPt = p;
+  if (state.eraser){ eraseAt(p.x, p.y); return; }
+  state.strokes.push([]);
+  placeGem(p.x, p.y);
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drawing) return;
+  const p = canvasPoint(e);
+  if (state.eraser){ eraseAt(p.x, p.y); lastPt = p; return; }
+  if (lastPt && Math.hypot(p.x - lastPt.x, p.y - lastPt.y) > state.gemSize * 0.55){
+    placeGem(p.x, p.y);
+    lastPt = p;
+  }
+});
+function endStroke(){ drawing = false; lastPt = null; if (state.strokes.length && state.strokes[state.strokes.length-1].length === 0) state.strokes.pop(); }
+canvas.addEventListener("pointerup", endStroke);
+canvas.addEventListener("pointercancel", endStroke);
+
+/* ================= UI BUILD ================= */
+function el(tag, cls, html){ const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+function gemSVG(shape, color){
+  const c = color || "#FF0175";
+  if (shape === "round") return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="${c}"/><circle cx="9" cy="9" r="3" fill="#fff" opacity="0.85"/></svg>`;
+  if (shape === "star") return `<svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.6L21 9.3l-5 4.4 1.5 6.8L12 16.9 6.5 20.5 8 13.7 3 9.3l6.4-.7z" fill="${c}"/></svg>`;
+  if (shape === "heart") return `<svg viewBox="0 0 24 24"><path d="M12 21C7 16.5 3 13.2 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 3.9-4 7.2-9 11.7z" fill="${c}"/></svg>`;
+  if (shape === "diamond") return `<svg viewBox="0 0 24 24"><path d="M12 2l8 10-8 10L4 12z" fill="${c}"/><path d="M12 2v20M4 12h16" stroke="#fff" stroke-width="0.8" opacity="0.6"/></svg>`;
+  return `<svg viewBox="0 0 24 24"><path d="M12 2c3 4.5 6 7.5 6 11a6 6 0 1 1-12 0c0-3.5 3-6.5 6-11z" fill="${c}"/></svg>`;
+}
+(function buildUI(){
+  const picker = document.getElementById("picker");
+  for (const key in GUITARS){
+    const b = el("button", "pick-btn");
+    b.dataset.guitar = key;
+    b.innerHTML = `<span class="nm">${GUITARS[key].label}</span><span class="ds">${GUITARS[key].sub}</span>`;
+    b.onclick = () => setGuitar(key);
+    picker.appendChild(b);
+  }
+  const shapeRow = document.getElementById("shapeRow");
+  GEM_SHAPES.forEach(s => {
+    const b = el("button", "shape-btn" + (s === state.gemShape ? " active" : ""));
+    b.dataset.shape = s; b.innerHTML = gemSVG(s);
+    b.title = s;
+    b.onclick = () => { state.gemShape = s; document.querySelectorAll(".shape-btn").forEach(x => x.classList.toggle("active", x === b)); };
+    shapeRow.appendChild(b);
+  });
+  const gemRow = document.getElementById("gemColorRow");
+  GEM_COLORS.forEach(c => {
+    const b = el("button", "sw" + (c === state.gemColor ? " active" : ""));
+    b.style.background = c; b.dataset.color = c; b.title = c;
+    b.onclick = () => { state.gemColor = c; document.querySelectorAll("#gemColorRow .sw").forEach(x => x.classList.toggle("active", x === b)); };
+    gemRow.appendChild(b);
+  });
+  const bodyRow = document.getElementById("bodyColorRow");
+  BODY_COLORS.forEach(c => {
+    const b = el("button", "sw");
+    b.style.background = c; b.dataset.color = c; b.title = c;
+    b.onclick = () => setBodyColor(c);
+    bodyRow.appendChild(b);
+  });
+  const cp = el("input"); cp.type = "color"; cp.id = "customBodyColor"; cp.value = state.bodyColor; cp.title = "Custom body color";
+  cp.oninput = () => setBodyColor(cp.value);
+  bodyRow.appendChild(cp);
+  const finRow = document.getElementById("finishRow");
+  FINISHES.forEach(f => {
+    const b = el("button", "fin-btn", f.charAt(0).toUpperCase() + f.slice(1));
+    b.dataset.finish = f;
+    b.onclick = () => setFinish(f);
+    finRow.appendChild(b);
+  });
+  document.getElementById("sizeSlider").oninput = e => {
+    state.gemSize = +e.target.value;
+    document.getElementById("sizeLabel").textContent = state.gemSize;
+  };
+  document.getElementById("diceBtn").onclick = () => {
+    state.challenge = CHALLENGES[Math.floor(Math.random()*CHALLENGES.length)];
+    document.getElementById("challengeText").textContent = "Challenge: " + state.challenge;
+  };
+  document.getElementById("eraserBtn").onclick = e => {
+    state.eraser = !state.eraser;
+    e.target.classList.toggle("active", state.eraser);
+    e.target.textContent = state.eraser ? "Eraser: On" : "Eraser";
+    canvas.style.cursor = state.eraser ? "cell" : "crosshair";
+  };
+  document.getElementById("undoBtn").onclick = () => {
+    const stroke = state.strokes.pop();
+    if (!stroke) return;
+    const drop = new Set(stroke);
+    state.gems = state.gems.filter((_, i) => !drop.has(i));
+    state.strokes = state.strokes.map(s => s.filter(i => i < state.gems.length));
+    staticDirty = true; updateScore();
+  };
+  let clearArmed = false, clearTimer = null;
+  document.getElementById("clearBtn").onclick = e => {
+    if (!clearArmed){
+      clearArmed = true;
+      e.target.classList.add("armed");
+      e.target.textContent = "Tap again to confirm";
+      clearTimer = setTimeout(() => { clearArmed = false; e.target.classList.remove("armed"); e.target.textContent = "Clear All"; }, 3000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearArmed = false;
+    e.target.classList.remove("armed"); e.target.textContent = "Clear All";
+    state.gems = []; state.strokes = [];
+    staticDirty = true; updateScore();
+  };
+  document.getElementById("surpriseBtn").onclick = autoBedazzle;
+  document.getElementById("muteBtn").onclick = e => {
+    state.muted = !state.muted;
+    e.target.textContent = state.muted ? "Sound: Off" : "Sound: On";
+  };
+  document.getElementById("downloadBtn").onclick = () => {
+    if (staticDirty) renderStatic();
+    const out = document.createElement("canvas");
+    out.width = W; out.height = H;
+    out.getContext("2d").drawImage(staticCanvas, 0, 0);
+    out.toBlob(blob => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "guitar-bedazzler-" + state.guitar + ".png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, "image/png");
+  };
+})();
+
+/* ================= INIT ================= */
+(function init(){
+  const q = new URLSearchParams(location.search);
+  const g = q.get("guitar");
+  if (g && GUITARS[g]) state.guitar = g;
+  const gt = GUITARS[state.guitar];
+  state.bodyColor = gt.defColor;
+  state.finish = gt.defFinish;
+  if (q.get("finish") && FINISHES.includes(q.get("finish"))) state.finish = q.get("finish");
+  if (q.get("body") && /^#[0-9a-fA-F]{6}$/.test(q.get("body"))) state.bodyColor = q.get("body");
+  document.querySelectorAll(".pick-btn").forEach(b => b.classList.toggle("active", b.dataset.guitar === state.guitar));
+  syncBodyColorUI(); syncFinishUI();
+  if (state.finish === "glitter") seedTwinkles();
+  updateScore();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
